@@ -48,7 +48,7 @@ Select the **Secure AI** kernel when opening a notebook.
 | Notebook | Description |
 |---|---|
 | `wine_dataset_exploration.ipynb` | Load the scikit-learn wine dataset into pandas and preview features and classes. |
-| `wine_classifiers.ipynb` | Train/test split, decision tree and random forest baselines, and feature standardization on the wine dataset. |
+| `wine_classifiers.ipynb` | Train/test split, decision tree and random forest baselines, feature standardization, one-hot targets, and a small Keras neural network on the wine dataset. |
 
 More will be added chapter by chapter.
 
