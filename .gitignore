@@ -1,0 +1,22 @@
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datasets, models, and outputs
+*.h5
+*.keras
+*.npz
+data/
+models/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
