@@ -2,14 +2,23 @@
 
 Usage:
     python test_client.py images/dog.jpg
-Set INFERENCE_URL to point at a different host or port.
+Environment overrides:
+    INFERENCE_URL  full endpoint URL. Default: https://localhost:5000/predict when ssl/service_cert.pem
+                   exists, otherwise http://localhost:5000/predict
+    SSL_CERT       certificate used to verify the service (default: ssl/service_cert.pem).
+                   Needed because the cert is self-signed. Set SSL_CERT=system to use the system trust store.
 """
 import os
 import argparse
 import requests
 
+# NOTE: the service's certificate is self-signed, so requests must be told to trust it explicitly.
+SSL_CERT = os.environ.get("SSL_CERT", os.path.join("ssl", "service_cert.pem"))
+_default_scheme = "https" if os.path.exists(SSL_CERT) else "http"
+
 # Define the URL of the API endpoint
-url = os.environ.get("INFERENCE_URL", "http://localhost:5000/predict")
+url = os.environ.get("INFERENCE_URL", f"{_default_scheme}://localhost:5000/predict")
+verify = (True if SSL_CERT == "system" else SSL_CERT) if url.startswith("https") else None
 
 
 def send_request(image_path):
@@ -19,7 +28,7 @@ def send_request(image_path):
         files = {"file": image_file}
 
         # Make the POST request and store the response
-        response = requests.post(url, files=files)
+        response = requests.post(url, files=files, verify=verify)
 
     # return the JSON response
     return response.json()

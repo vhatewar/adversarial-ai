@@ -23,3 +23,11 @@ models/
 
 # Chapter 2 deployment folder for saved CNN models
 deployed_models/
+
+# TLS private key and self-signed cert for the inference service
+ssl/
+
+# nginx runtime files
+nginx/*.log
+nginx/nginx.pid
+nginx/inference_service.local.conf

@@ -75,10 +75,49 @@ python test_client.py images/dog.jpg
 | `test_client.py` | Sends an image to `/predict` and prints the response. |
 | `images/` | Ten sample photos from the book, one per CIFAR-10 class. |
 
-Changes from the book's version are marked `# NOTE` in the source: the model path and port
-are configurable, uploads are converted to RGB before resizing, and a missing file returns a
-400 instead of crashing. On macOS, if port 5000 is taken by AirPlay Receiver, run with
+Changes from the book's version are marked `# NOTE` in the source: the model path, host, and
+port are configurable, uploads are converted to RGB before resizing, and a missing file returns
+a 400 instead of crashing. On macOS, if port 5000 is taken by AirPlay Receiver, run with
 `PORT=5001` and `INFERENCE_URL=http://localhost:5001/predict`.
+
+### HTTPS
+
+Generate a self-signed certificate into `ssl/` (git-ignored, it holds the private key):
+
+```bash
+mkdir -p ssl
+openssl req -x509 -newkey rsa:4096 -keyout ssl/service_key.pem -out ssl/service_cert.pem \
+  -days 365 -nodes -subj "/C=GB/ST=Greater London/L=London/O=AISolutions/OU=ML/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+```
+
+The `-addext` line is not in the book. Modern clients (Python `requests`, curl, browsers) ignore
+the Common Name and require a Subject Alternative Name, so without it the client fails with
+"certificate is not valid for 'localhost'".
+
+Once the files exist, `inference_service.py` serves HTTPS automatically and `test_client.py`
+verifies against `ssl/service_cert.pem`. Force plain HTTP with `HTTPS=0`. The client's
+`SSL_CERT=system` switches to the system trust store, which correctly rejects the self-signed cert.
+
+### nginx reverse proxy
+
+The book's alternative is to terminate TLS in nginx and keep Flask on plain HTTP. The config
+is in `nginx/inference_service.conf`, with the `proxy_pass` block the book's snippet leaves
+out. Ports 80 and 443 need root, so there is a helper that runs it on 8080 and 8443 instead:
+
+```bash
+brew install nginx
+
+# Terminal 1: Flask on plain HTTP, local only
+HTTPS=0 HOST=127.0.0.1 python inference_service.py
+
+# Terminal 2: nginx on 8080 (redirects) and 8443 (TLS)
+nginx/run-local.sh start
+
+# Terminal 3: test through the proxy
+INFERENCE_URL=https://localhost:8443/predict python test_client.py images/dog.jpg
+nginx/run-local.sh stop
+```
 
 ## Notes
 

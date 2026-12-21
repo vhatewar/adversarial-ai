@@ -6,7 +6,11 @@ Run from the project root:
     python inference_service.py
 Environment overrides:
     MODEL_PATH  path to the saved model (default: deployed_models/simple-cifar10.h5)
+    HOST        interface to bind (default: 0.0.0.0, use 127.0.0.1 for local only)
     PORT        port to listen on (default: 5000)
+    SSL_CERT    TLS certificate (default: ssl/service_cert.pem)
+    SSL_KEY     TLS private key (default: ssl/service_key.pem)
+    HTTPS       1 to force HTTPS, 0 to force HTTP. Default: HTTPS if the cert and key exist.
 """
 import os
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")   # NOTE: the model was saved with Keras 2 (tf-keras)
@@ -21,7 +25,17 @@ from PIL import Image
 # NOTE: the book loads simple-cifar10.h5 from the working directory. The notebook deploys the
 # model to deployed_models/, so the service reads from there by default.
 MODEL_PATH = os.environ.get("MODEL_PATH", os.path.join("deployed_models", "simple-cifar10.h5"))
+HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "5000"))
+
+# NOTE: TLS. The book generates a self-signed cert with openssl into ssl/. If both files are
+# present the service serves HTTPS; set HTTPS=0 to force plain HTTP or HTTPS=1 to require TLS.
+SSL_CERT = os.environ.get("SSL_CERT", os.path.join("ssl", "service_cert.pem"))
+SSL_KEY = os.environ.get("SSL_KEY", os.path.join("ssl", "service_key.pem"))
+_tls_files_present = os.path.exists(SSL_CERT) and os.path.exists(SSL_KEY)
+USE_HTTPS = os.environ.get("HTTPS", "1" if _tls_files_present else "0") == "1"
+if USE_HTTPS and not _tls_files_present:
+    raise SystemExit(f"HTTPS=1 but certificate or key not found: {SSL_CERT}, {SSL_KEY}")
 
 # Load the trained model
 model = tf.keras.models.load_model(MODEL_PATH, compile=False)
@@ -104,5 +118,6 @@ def predict_multiple():
 
 
 if __name__ == '__main__':
-    print(f"Serving {MODEL_PATH} on http://0.0.0.0:{PORT}")
-    app.run(host='0.0.0.0', port=PORT)
+    scheme = "https" if USE_HTTPS else "http"
+    print(f"Serving {MODEL_PATH} on {scheme}://{HOST}:{PORT}")
+    app.run(host=HOST, port=PORT, ssl_context=(SSL_CERT, SSL_KEY) if USE_HTTPS else None)
