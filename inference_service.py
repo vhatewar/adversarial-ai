@@ -55,6 +55,12 @@ def preprocess_image(image):
     return image
 
 
+@app.route('/heartbeat', methods=['GET'])
+def heartbeat():
+    # NOTE: chapter 3 health check, exposed through the nginx proxy as /status/api
+    return jsonify({'system': 'api', 'status': 'OK'}), 200
+
+
 @app.route('/predict', methods=['POST'])
 def predict_single():
     # NOTE: check for the file before indexing request.files, otherwise a missing file is a 500 not a 400

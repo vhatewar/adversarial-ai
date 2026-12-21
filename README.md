@@ -101,9 +101,21 @@ verifies against `ssl/service_cert.pem`. Force plain HTTP with `HTTPS=0`. The cl
 
 ### nginx reverse proxy
 
-The book's alternative is to terminate TLS in nginx and keep Flask on plain HTTP. The config
-is in `nginx/inference_service.conf`, with the `proxy_pass` block the book's snippet leaves
-out. Ports 80 and 443 need root, so there is a helper that runs it on 8080 and 8443 instead:
+The book's chapter 3 architecture terminates TLS in nginx and keeps Flask on plain HTTP.
+The config is in `nginx/inference_service.conf`, adapted from the book's `ch3/proxy/nginx.conf`:
+
+| Route | Behaviour |
+|---|---|
+| `http://…/*` | 301 redirect to HTTPS |
+| `GET /status/api` | proxied to the API's `/heartbeat`, not rate limited |
+| `POST /predict` | proxied to the API, rate limited to 1 request/s per client IP with a burst of 5; excess requests get 503 |
+| anything else | 403, including direct access to `/heartbeat` |
+
+The book's snippet denies direct API access with a regex location, but a regex location
+outranks `location /` and would block every route, which is why the book's own file has it
+commented out. Allow-listing the two routes and denying the rest achieves the same intent.
+
+Ports 80 and 443 need root, so there is a helper that runs the same config on 8080 and 8443:
 
 ```bash
 brew install nginx
@@ -115,9 +127,18 @@ HTTPS=0 HOST=127.0.0.1 python inference_service.py
 nginx/run-local.sh start
 
 # Terminal 3: test through the proxy
+curl --cacert ssl/service_cert.pem https://localhost:8443/status/api
 INFERENCE_URL=https://localhost:8443/predict python test_client.py images/dog.jpg
+# rate limit: 12 concurrent requests, expect about 6 x 200 and 6 x 503
+seq 1 12 | xargs -P 12 -I{} curl -s --cacert ssl/service_cert.pem -o /dev/null -w "%{http_code}\n" \
+  -X POST -F "file=@images/truck.jpg" https://localhost:8443/predict | sort | uniq -c
 nginx/run-local.sh stop
 ```
+
+The full chapter 3 setup in the book also adds a `service_app` web front end on port 8000 with
+GitHub OAuth login, an API key between the front end and the API, and AES-GCM encryption of the
+model file with a SHA-256 integrity check, all run with docker-compose. Those pieces are not in
+this repo yet.
 
 ## Notes
 
