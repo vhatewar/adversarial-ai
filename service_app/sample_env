@@ -10,7 +10,6 @@ GITHUB_CLIENT_ID=your_github_client_id
 GITHUB_CLIENT_SECRET=your_github_client_secret
 SECRET_KEY=your_flask_secret_key
 
-# Optional. If set, sent to the inference API as the x-api-key header.
-# API_KEY=
+# The API key shared with the inference API lives in the project-root .env (see ../sample_env).
 # Optional. Where the inference API is. Default: https://localhost:5000
 # FLASK_API_URL=https://localhost:5000

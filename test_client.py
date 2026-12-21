@@ -7,10 +7,16 @@ Environment overrides:
                    exists, otherwise http://localhost:5000/predict
     SSL_CERT       certificate used to verify the service (default: ssl/service_cert.pem).
                    Needed because the cert is self-signed. Set SSL_CERT=system to use the system trust store.
+    API_KEY        sent as the x-api-key header (chapter 3). Also read from .env in the project root.
 """
 import os
 import argparse
 import requests
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+API_KEY = os.environ.get("API_KEY")
+headers = {"x-api-key": API_KEY} if API_KEY else {}
 
 # NOTE: the service's certificate is self-signed, so requests must be told to trust it explicitly.
 SSL_CERT = os.environ.get("SSL_CERT", os.path.join("ssl", "service_cert.pem"))
@@ -28,7 +34,7 @@ def send_request(image_path):
         files = {"file": image_file}
 
         # Make the POST request and store the response
-        response = requests.post(url, files=files, verify=verify)
+        response = requests.post(url, files=files, headers=headers, verify=verify)
 
     # return the JSON response
     return response.json()

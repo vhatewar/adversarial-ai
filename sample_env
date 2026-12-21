@@ -1,0 +1,3 @@
+# Copy to .env in the project root (git-ignored). Shared by inference_service.py, test_client.py
+# and service_app. Generate a value with: python -c "import secrets; print(secrets.token_hex(32))"
+API_KEY=change-me

@@ -35,3 +35,6 @@ nginx/inference_service.local.conf
 # Web front end secrets and user uploads
 service_app/.env
 service_app/uploads/
+
+# Project-root secrets (API key shared by the API, client and web app)
+.env

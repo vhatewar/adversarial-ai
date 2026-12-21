@@ -11,8 +11,11 @@ from authlib.integrations.flask_client import OAuth
 from dotenv import load_dotenv
 from flask import redirect, request, session, url_for
 
-# Load environment variables from service_app/.env (copy sample_env and fill it in)
-load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+# Load environment variables from service_app/.env (copy sample_env and fill it in), then the
+# project-root .env so the API_KEY shared with the inference API lives in one place.
+_here = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(_here, ".env"))
+load_dotenv(os.path.join(_here, "..", ".env"))
 api_key = os.getenv("API_KEY")
 
 

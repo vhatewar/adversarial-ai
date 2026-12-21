@@ -80,6 +80,24 @@ port are configurable, uploads are converted to RGB before resizing, and a missi
 a 400 instead of crashing. On macOS, if port 5000 is taken by AirPlay Receiver, run with
 `PORT=5001` and `INFERENCE_URL=http://localhost:5001/predict`.
 
+### API key
+
+Chapter 3 puts a shared secret between the web app and the API. Create a project-root `.env`
+(git-ignored) from `sample_env` with a random key:
+
+```bash
+echo "API_KEY=$(python -c 'import secrets; print(secrets.token_hex(32))')" > .env
+```
+
+`inference_service.py` then rejects any `/predict` or `/predict_multiple` call without a
+matching `x-api-key` header (the book's prose uses `API-Key`; both names are accepted) with
+a 401. `/heartbeat` stays public so the proxy's `/status/api` keeps working. `test_client.py`
+and `service_app` read the same `.env` and send the key automatically. If `API_KEY` is unset
+the API logs a warning and runs unauthenticated, which is the chapter 2 behaviour.
+
+The comparison uses `hmac.compare_digest` rather than `==` so the key cannot be recovered
+through timing differences.
+
 ### HTTPS
 
 Generate a self-signed certificate into `ssl/` (git-ignored, it holds the private key):
@@ -174,8 +192,8 @@ nginx/run-local.sh stop
 When going through the proxy, register the GitHub OAuth app with `https://localhost:8443`
 as the homepage and `https://localhost:8443/login/authorized` as the callback instead.
 
-Still to come from chapter 3: the API key check on the inference API, AES-GCM encryption of
-the model file with a SHA-256 integrity check, and docker-compose to run all three services.
+Still to come from chapter 3: AES-GCM encryption of the model file with a SHA-256 integrity
+check, and docker-compose to run all three services.
 
 ## Notes
 
