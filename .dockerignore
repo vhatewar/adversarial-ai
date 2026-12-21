@@ -1,0 +1,14 @@
+# Keep the build context small and secrets out of images. Models and keys are mounted at run time.
+.venv/
+.git/
+__pycache__/
+*.ipynb
+*.h5
+*.enc
+.env
+ssl/
+keys/
+deployed_models/
+images/
+nginx/
+service_app/

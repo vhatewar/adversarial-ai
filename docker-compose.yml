@@ -1,0 +1,57 @@
+# Chapter 3 deployment: TLS-terminating nginx proxy, web front end, inference API.
+#
+#   browser --HTTPS 443--> proxy --HTTP--> service_app:8000 --HTTP--> service_api:5000
+#
+# Before the first run:
+#   python encrypt_model.py deployed_models/simple-cifar10.h5     # writes keys/ and the .enc file
+#   .env            must contain API_KEY, MODEL_PATH (.enc), MODEL_HASH   (see sample_env)
+#   service_app/.env must contain GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, SECRET_KEY
+#   ssl/            must contain service_cert.pem and service_key.pem (see README, HTTPS)
+#
+# Run:   docker-compose up --build        Stop: docker-compose down
+# Then open https://localhost (proxy) or http://localhost:8000 (web app directly).
+#
+# Adapted from the book's ch3/docker-compose.yml: the API is not published to the host, the
+# model and key directories are mounted read-only, and secrets come from .env files instead
+# of being written into this file.
+
+services:
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/docker.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - service_app
+      - service_api
+
+  service_app:
+    build: ./service_app
+    env_file:
+      - service_app/.env            # GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, SECRET_KEY
+    environment:
+      FLASK_API_URL: http://service_api:5000
+      API_KEY: ${API_KEY}           # from ./.env, shared with service_api
+      BEHIND_PROXY: "1"
+    ports:
+      - "8000:8000"                 # published so the GitHub OAuth callback on localhost:8000 keeps working
+    depends_on:
+      - service_api
+
+  service_api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      API_KEY: ${API_KEY}
+      MODEL_PATH: ${MODEL_PATH:-deployed_models/simple-cifar10.h5}
+      MODEL_HASH: ${MODEL_HASH:-}
+      MODEL_KEY_PATH: /keys/service.key
+    volumes:
+      - ./deployed_models:/app/deployed_models:ro
+      - ./keys:/keys:ro
+    expose:
+      - "5000"                      # reachable by the other containers only, not from the host

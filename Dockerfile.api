@@ -1,0 +1,14 @@
+# Inference API container (service_api in docker-compose.yml)
+FROM python:3.12-slim
+WORKDIR /app
+ENV TF_USE_LEGACY_KERAS=1 \
+    TF_CPP_MIN_LOG_LEVEL=2 \
+    PYTHONUNBUFFERED=1 \
+    HTTPS=0 \
+    HOST=0.0.0.0
+COPY requirements-api.txt .
+RUN pip install --no-cache-dir -r requirements-api.txt
+COPY inference_service.py model_loader.py ./
+# the model and key are mounted at run time, see docker-compose.yml
+EXPOSE 5000
+CMD ["python", "inference_service.py"]

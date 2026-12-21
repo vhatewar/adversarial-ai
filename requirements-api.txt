@@ -1,0 +1,9 @@
+# Runtime dependencies for the inference API container (Dockerfile.api).
+numpy>=1.26,<2.0
+tensorflow==2.16.2
+tf-keras==2.16.0
+h5py
+flask
+Pillow
+python-dotenv
+cryptography

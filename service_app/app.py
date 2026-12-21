@@ -11,12 +11,14 @@ Environment (service_app/.env, see sample_env):
     FLASK_API_URL      default https://localhost:5000
     API_SSL_CERT       cert used to verify the API (default ../ssl/service_cert.pem), or "system"
     PORT               default 8000
+    BEHIND_PROXY       1 when nginx is in front, so redirects use the proxy's scheme and host
 """
 import logging
 import os
 
 import requests
 from flask import Flask, jsonify, redirect, render_template, request, send_from_directory, session, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
 from auth import api_key, create_github_oauth, login_required
@@ -30,6 +32,10 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app = Flask(__name__)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=10 * 1024 * 1024)
+if os.environ.get("BEHIND_PROXY") == "1":
+    # NOTE: trust one proxy hop (nginx) so url_for(_external=True) builds https://<proxy host>/... for
+    # the OAuth callback. Only enable when nginx is in front, since clients could forge the headers.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 

@@ -217,7 +217,40 @@ nginx/run-local.sh stop
 When going through the proxy, register the GitHub OAuth app with `https://localhost:8443`
 as the homepage and `https://localhost:8443/login/authorized` as the callback instead.
 
-Still to come from chapter 3: docker-compose to run all three services together.
+### docker-compose
+
+The whole chapter 3 stack runs as three containers, mirroring the book's `ch3/docker-compose.yml`:
+
+```
+browser --HTTPS 443--> proxy (nginx) --HTTP--> service_app:8000 --HTTP--> service_api:5000
+```
+
+| Service | Image | Published ports | Notes |
+|---|---|---|---|
+| `proxy` | `nginx:1.27-alpine` | 80, 443 | `nginx/docker.conf`, certs from `ssl/` |
+| `service_app` | built from `service_app/Dockerfile` | 8000 | published so the GitHub OAuth callback on `localhost:8000` keeps working |
+| `service_api` | built from `Dockerfile.api` | none | reachable only by `service_app` on the compose network |
+
+Prerequisites: a Docker engine (on this Mac, Colima via `brew install colima docker docker-compose`,
+then `colima start --cpu 4 --memory 4`), the `.env` files described above, `ssl/` certs, and an
+encrypted model from `encrypt_model.py`. Secrets are never baked into images: `.env` values are
+passed as environment variables, and `deployed_models/` and `keys/` are mounted read-only.
+
+```bash
+docker-compose up --build -d     # first build pulls TensorFlow, the API image is about 3 GB
+docker-compose logs -f service_api   # "Model hash check passed", "Model decryption successful"
+curl --cacert ssl/service_cert.pem https://localhost/status/api
+open https://localhost            # or http://localhost:8000 to skip the proxy
+docker-compose down
+```
+
+Through the proxy the OAuth callback becomes `https://localhost/login/authorized`, because the
+web app runs with `BEHIND_PROXY=1` and trusts nginx's forwarded headers. Register that URL on
+the GitHub OAuth app if you want to sign in via the proxy; the direct `localhost:8000` callback
+works as-is.
+
+Differences from the book's compose file: the API port is not published to the host, the model
+and key are mounted read-only, and secrets come from `.env` files rather than the compose file.
 
 ## Notes
 
