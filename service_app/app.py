@@ -10,6 +10,7 @@ Environment (service_app/.env, see sample_env):
     API_KEY            sent to the API as x-api-key if set
     FLASK_API_URL      default https://localhost:5000
     API_SSL_CERT       cert used to verify the API (default ../ssl/service_cert.pem), or "system"
+    HOST               default 127.0.0.1 (the Docker image sets 0.0.0.0)
     PORT               default 8000
     BEHIND_PROXY       1 when nginx is in front, so redirects use the proxy's scheme and host
 """
@@ -119,6 +120,7 @@ def authorized():
 
 
 if __name__ == "__main__":
+    host = os.environ.get("HOST", "127.0.0.1")   # NOTE: local only unless HOST is set
     port = int(os.environ.get("PORT", "8000"))
-    print(f"Web app on http://0.0.0.0:{port}, API at {FLASK_API_URL}")
-    app.run(host="0.0.0.0", port=port)
+    print(f"Web app on http://{host}:{port}, API at {FLASK_API_URL}")
+    app.run(host=host, port=port)

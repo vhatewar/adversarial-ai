@@ -11,7 +11,7 @@ Environment overrides (also read from a .env file in the project root):
                 in .enc it is treated as AES-GCM encrypted (see encrypt_model.py) and these are required:
     MODEL_HASH      expected SHA-256 of the encrypted file; the service refuses to start on mismatch
     MODEL_KEY_PATH  AES key file (default: keys/service.key)
-    HOST        interface to bind (default: 0.0.0.0, use 127.0.0.1 for local only)
+    HOST        interface to bind (default: 127.0.0.1; the Docker image sets 0.0.0.0)
     PORT        port to listen on (default: 5000)
     SSL_CERT    TLS certificate (default: ssl/service_cert.pem)
     SSL_KEY     TLS private key (default: ssl/service_key.pem)
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 # NOTE: the book loads simple-cifar10.h5 from the working directory. The notebook deploys the
 # model to deployed_models/, so the service reads from there by default.
 MODEL_PATH = os.environ.get("MODEL_PATH", os.path.join("deployed_models", "simple-cifar10.h5"))
-HOST = os.environ.get("HOST", "0.0.0.0")
+HOST = os.environ.get("HOST", "127.0.0.1")   # NOTE: local only unless HOST is set
 PORT = int(os.environ.get("PORT", "5000"))
 
 # NOTE: TLS. The book generates a self-signed cert with openssl into ssl/. If both files are

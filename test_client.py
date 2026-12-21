@@ -34,7 +34,7 @@ def send_request(image_path):
         files = {"file": image_file}
 
         # Make the POST request and store the response
-        response = requests.post(url, files=files, headers=headers, verify=verify)
+        response = requests.post(url, files=files, headers=headers, verify=verify, timeout=30)
 
     # return the JSON response
     return response.json()

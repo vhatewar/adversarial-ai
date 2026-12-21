@@ -14,3 +14,6 @@ requests
 authlib
 python-dotenv
 cryptography
+
+# Dev tools
+bandit

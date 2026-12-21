@@ -252,6 +252,20 @@ works as-is.
 Differences from the book's compose file: the API port is not published to the host, the model
 and key are mounted read-only, and secrets come from `.env` files rather than the compose file.
 
+## Static analysis
+
+Chapter 3 scans the code with [Bandit](https://bandit.readthedocs.io/). It is in
+`requirements.txt`; run it over the services and tools with:
+
+```bash
+bandit -r inference_service.py model_loader.py encrypt_model.py test_client.py service_app/
+```
+
+The code is clean. Findings that were fixed: a request without a timeout, and both services
+binding to all interfaces by default. They now bind to `127.0.0.1` unless `HOST` is set, and
+the Docker images set `HOST=0.0.0.0` because the containers need it. One finding is a false
+positive, GitHub's token endpoint URL flagged as a hardcoded password, and is marked `# nosec`.
+
 ## Notes
 
 - TensorFlow prints a `cpu_feature_guard` message about AVX2 and FMA on import. It is
