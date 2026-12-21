@@ -266,6 +266,37 @@ binding to all interfaces by default. They now bind to `127.0.0.1` unless `HOST`
 the Docker images set `HOST=0.0.0.0` because the containers need it. One finding is a false
 positive, GitHub's token endpoint URL flagged as a hardcoded password, and is marked `# nosec`.
 
+## Container scanning
+
+Chapter 3 scans images and config with [Trivy](https://trivy.dev/) (`brew install trivy`).
+
+```bash
+trivy fs --skip-dirs .venv .                     # requirements.txt, Dockerfiles, secrets
+trivy image --severity HIGH,CRITICAL adversarial-ai-service_api
+trivy image --severity HIGH,CRITICAL adversarial-ai-service_app
+trivy image --severity HIGH,CRITICAL nginx:1.30-alpine
+```
+
+Skip `.venv`: it contains JupyterLab's bundled JavaScript lockfiles, whose findings are not
+part of this project. The one secret Trivy reports is `ssl/service_key.pem`, which is expected
+and git-ignored.
+
+What the scans changed:
+
+- **Both Dockerfiles run as a non-root user and have a `HEALTHCHECK`.** The web app uses a
+  plain `USER web`. The API cannot, because Colima's virtiofs presents the mounted key as
+  root-owned with mode 0600; instead `docker-entrypoint.sh` starts as root, copies the key into
+  a tmpfs owned by the `api` user in an `ml-ops` group (the container-side version of the book's
+  group hardening), and drops privileges with `setpriv` before Python starts. Trivy's DS-0002
+  still asks for a `USER` line, so it is listed in `.trivyignore` with that explanation. Verify
+  with `docker-compose exec service_api cat /proc/1/status | grep Uid`, which shows uid 1000.
+- **The proxy image moved from `nginx:1.27-alpine` to `nginx:1.30-alpine`.** The old tag had
+  80 high or critical findings including a fixable critical in brotli; the current stable tag has 9,
+  none critical.
+- **Base-image findings remain.** Each Python image reports about 50 high findings in Debian
+  packages with no fix released yet, and one in `protobuf` 4.25, which TensorFlow 2.16 pins below
+  version 5. Re-pull the base images periodically to pick up Debian fixes.
+
 ## Notes
 
 - TensorFlow prints a `cpu_feature_guard` message about AVX2 and FMA on import. It is

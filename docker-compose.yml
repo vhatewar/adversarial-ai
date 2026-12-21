@@ -17,7 +17,7 @@
 
 services:
   proxy:
-    image: nginx:1.27-alpine
+    image: nginx:1.30-alpine
     ports:
       - "80:80"
       - "443:443"
@@ -53,5 +53,7 @@ services:
     volumes:
       - ./deployed_models:/app/deployed_models:ro
       - ./keys:/keys:ro
+    tmpfs:
+      - /run/ml-ops:mode=0750         # the entrypoint copies the key here, owned by the api user
     expose:
       - "5000"                      # reachable by the other containers only, not from the host

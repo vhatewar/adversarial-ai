@@ -8,7 +8,21 @@ ENV TF_USE_LEGACY_KERAS=1 \
     HOST=0.0.0.0
 COPY requirements-api.txt .
 RUN pip install --no-cache-dir -r requirements-api.txt
-COPY inference_service.py model_loader.py ./
+
+# Unprivileged service user in an ml-ops group, as in the book's deployment hardening.
+RUN groupadd --gid 600 ml-ops \
+ && useradd --uid 1000 --gid ml-ops --no-create-home --shell /usr/sbin/nologin api
+
+COPY --chown=api:ml-ops inference_service.py model_loader.py ./
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # the model and key are mounted at run time, see docker-compose.yml
+
 EXPOSE 5000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/heartbeat', timeout=3).status == 200 else 1)"
+
+# The entrypoint copies the mounted key into a tmpfs owned by 'api' and drops privileges with
+# setpriv before running the command, so the service never runs as root. Trivy DS-0002 wants a
+# USER instruction instead; that would leave the root-owned key mount unreadable (see .trivyignore).
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["python", "inference_service.py"]

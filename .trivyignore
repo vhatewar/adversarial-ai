@@ -1,0 +1,5 @@
+# Dockerfile.api: DS-0002 "no USER instruction". The container does not run as root: its
+# entrypoint copies the root-owned key mount into a tmpfs owned by the 'api' user and drops
+# privileges with setpriv before starting Python (verify with: docker-compose exec service_api id).
+# A USER instruction would leave the 0600 root-owned key unreadable under Colima's virtiofs mounts.
+DS-0002
