@@ -55,6 +55,31 @@ Select the **Secure AI** kernel when opening a notebook.
 
 More will be added chapter by chapter.
 
+## Inference service
+
+Chapter 2 deploys the CIFAR-10 model behind a small Flask REST API. Train the model with
+`simple-cnn-cifar10.ipynb` first, which writes `deployed_models/simple-cifar10.h5`.
+
+```bash
+# Terminal 1: start the service (defaults to port 5000, override with PORT=...)
+python inference_service.py
+
+# Terminal 2: send one of the sample images
+python test_client.py images/dog.jpg
+# {'prediction': {'class_name': 'dog', 'label': 5}}
+```
+
+| File | Description |
+|---|---|
+| `inference_service.py` | Flask app with `/predict` (multipart file upload) and `/predict_multiple` (JSON list of 32x32x3 arrays). |
+| `test_client.py` | Sends an image to `/predict` and prints the response. |
+| `images/` | Ten sample photos from the book, one per CIFAR-10 class. |
+
+Changes from the book's version are marked `# NOTE` in the source: the model path and port
+are configurable, uploads are converted to RGB before resizing, and a missing file returns a
+400 instead of crashing. On macOS, if port 5000 is taken by AirPlay Receiver, run with
+`PORT=5001` and `INFERENCE_URL=http://localhost:5001/predict`.
+
 ## Notes
 
 - TensorFlow prints a `cpu_feature_guard` message about AVX2 and FMA on import. It is

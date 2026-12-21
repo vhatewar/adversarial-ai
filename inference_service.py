@@ -1,0 +1,108 @@
+"""CIFAR-10 REST inference service (chapter 2).
+
+Adapted from the book's ch2/inference_service.py. Changes are marked with NOTE.
+
+Run from the project root:
+    python inference_service.py
+Environment overrides:
+    MODEL_PATH  path to the saved model (default: deployed_models/simple-cifar10.h5)
+    PORT        port to listen on (default: 5000)
+"""
+import os
+os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")   # NOTE: the model was saved with Keras 2 (tf-keras)
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+
+import io
+import numpy as np
+import tensorflow as tf
+from flask import Flask, request, jsonify
+from PIL import Image
+
+# NOTE: the book loads simple-cifar10.h5 from the working directory. The notebook deploys the
+# model to deployed_models/, so the service reads from there by default.
+MODEL_PATH = os.environ.get("MODEL_PATH", os.path.join("deployed_models", "simple-cifar10.h5"))
+PORT = int(os.environ.get("PORT", "5000"))
+
+# Load the trained model
+model = tf.keras.models.load_model(MODEL_PATH, compile=False)
+cifar10_class_names = ["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck"]
+
+app = Flask(__name__)
+
+
+# Function to preprocess image
+def preprocess_image(image):
+    image = Image.open(io.BytesIO(image))
+    image = image.convert("RGB")           # NOTE: handles PNG with alpha and greyscale inputs
+    image = image.resize((32, 32))
+    image = np.array(image)
+    image = image.astype('float32') / 255  # normalization
+    image = np.expand_dims(image, axis=0)  # expand dimension
+    return image
+
+
+@app.route('/predict', methods=['POST'])
+def predict_single():
+    # NOTE: check for the file before indexing request.files, otherwise a missing file is a 500 not a 400
+    if 'file' not in request.files:
+        return jsonify({'error': 'no file provided'}), 400
+    file = request.files['file']
+    image = file.read()
+    image = preprocess_image(image)
+    prediction = model.predict(image, verbose=0)
+    label_index = np.argmax(prediction)
+    # Get the label and class name
+    label = int(label_index)
+    class_name = cifar10_class_names[label_index]
+
+    # Create and send response
+    response = {
+        'prediction': {
+            'label': label,
+            'class_name': class_name
+        }
+    }
+    return jsonify(response)
+
+
+@app.route('/predict_multiple', methods=['POST'])
+def predict_multiple():
+    data = request.get_json()
+
+    if not data or 'images' not in data:
+        return jsonify({'error': 'no images provided'}), 400
+
+    images = data['images']
+
+    if not isinstance(images, list):
+        return jsonify({'error': 'images must be a list'}), 400
+
+    # Preprocess the images
+    processed_images = []
+    for image in images:
+        image = np.array(image).reshape(32, 32, 3)
+        image = image.astype('float32') / 255
+        processed_images.append(image)
+
+    processed_images = np.array(processed_images)
+
+    # Make the prediction
+    predictions = model.predict(processed_images, verbose=0)
+    label_indices = np.argmax(predictions, axis=1)
+
+    # Create list of labels and class names
+    response = []
+    for label_index in label_indices:
+        label = int(label_index)
+        class_name = cifar10_class_names[label_index]
+        response.append({
+            'label': label,
+            'class_name': class_name
+        })
+
+    return jsonify(response)
+
+
+if __name__ == '__main__':
+    print(f"Serving {MODEL_PATH} on http://0.0.0.0:{PORT}")
+    app.run(host='0.0.0.0', port=PORT)

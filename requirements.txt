@@ -10,3 +10,4 @@ adversarial-robustness-toolbox>=1.20
 ipykernel
 jupyter
 flask
+requests
