@@ -20,3 +20,6 @@ models/
 .DS_Store
 .vscode/
 .idea/
+
+# Chapter 2 deployment folder for saved CNN models
+deployed_models/
