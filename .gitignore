@@ -31,3 +31,7 @@ ssl/
 nginx/*.log
 nginx/nginx.pid
 nginx/inference_service.local.conf
+
+# Web front end secrets and user uploads
+service_app/.env
+service_app/uploads/

@@ -99,46 +99,83 @@ Once the files exist, `inference_service.py` serves HTTPS automatically and `tes
 verifies against `ssl/service_cert.pem`. Force plain HTTP with `HTTPS=0`. The client's
 `SSL_CERT=system` switches to the system trust store, which correctly rejects the self-signed cert.
 
+### Web front end with GitHub login
+
+Chapter 3 adds `service_app/`, a Flask web page where users sign in with GitHub, upload an
+image, and see the predicted class. The app forwards the upload to the inference API.
+
+```bash
+# One-time: register an OAuth app on GitHub (Settings > Developer settings > OAuth Apps)
+#   Homepage URL:               http://localhost:8000
+#   Authorization callback URL: http://localhost:8000/login/authorized
+cp service_app/sample_env service_app/.env
+python service_app/generate_secret_key.py   # paste the output into .env
+# then put the GitHub client ID and secret in .env (the file is git-ignored)
+
+# Terminal 1: inference API (HTTPS by default)
+python inference_service.py
+# Terminal 2: web app, then open http://localhost:8000
+python service_app/app.py
+```
+
+| File | Description |
+|---|---|
+| `service_app/app.py` | Routes: `/` upload page (login required), `/login`, `/login/authorized`, `/logout`, `/uploads/<file>`, `/heartbeat`. |
+| `service_app/auth.py` | GitHub OAuth registration and the `login_required` decorator. |
+| `service_app/templates/index.html` | The upload page. |
+| `service_app/sample_env` | Template for `.env`. |
+| `service_app/generate_secret_key.py` | Prints a random Flask `SECRET_KEY`. |
+
+Changes from the book, marked `# NOTE` in the source: `flask_oauthlib` is replaced by Authlib
+(the book's library is unmaintained and does not install on Flask 3); filenames are passed
+through `secure_filename`; the `next` URL is kept in the session because GitHub does not
+forward it; the app verifies the API's self-signed certificate (`API_SSL_CERT`); if `API_KEY`
+is set it is sent as `x-api-key`.
+
 ### nginx reverse proxy
 
-The book's chapter 3 architecture terminates TLS in nginx and keeps Flask on plain HTTP.
-The config is in `nginx/inference_service.conf`, adapted from the book's `ch3/proxy/nginx.conf`:
+The book's chapter 3 architecture terminates TLS in nginx and runs both Flask services on
+plain HTTP behind it. The config is in `nginx/inference_service.conf`, adapted from the
+book's `ch3/proxy/nginx.conf`:
+
+```
+browser --HTTPS--> nginx --HTTP--> service_app (8000) --HTTP--> service_api (5000)
+```
 
 | Route | Behaviour |
 |---|---|
 | `http://…/*` | 301 redirect to HTTPS |
-| `GET /status/api` | proxied to the API's `/heartbeat`, not rate limited |
-| `POST /predict` | proxied to the API, rate limited to 1 request/s per client IP with a burst of 5; excess requests get 503 |
-| anything else | 403, including direct access to `/heartbeat` |
+| `GET /status/app` | proxied to the web app's `/heartbeat` |
+| `GET /status/api` | proxied to the API's `/heartbeat` |
+| `/predict`, `/heartbeat` | 403, the API is only reachable by the web app on localhost |
+| everything else | proxied to the web app, rate limited to 1 request/s per client IP with a burst of 5; excess requests get 503 |
 
 The book's snippet denies direct API access with a regex location, but a regex location
 outranks `location /` and would block every route, which is why the book's own file has it
-commented out. Allow-listing the two routes and denying the rest achieves the same intent.
+commented out. An explicit allow-list achieves the same intent.
 
 Ports 80 and 443 need root, so there is a helper that runs the same config on 8080 and 8443:
 
 ```bash
 brew install nginx
 
-# Terminal 1: Flask on plain HTTP, local only
+# Terminal 1: API on plain HTTP, local only
 HTTPS=0 HOST=127.0.0.1 python inference_service.py
-
-# Terminal 2: nginx on 8080 (redirects) and 8443 (TLS)
+# Terminal 2: web app pointed at the plain-HTTP API
+FLASK_API_URL=http://localhost:5000 python service_app/app.py
+# Terminal 3: nginx on 8080 (redirects) and 8443 (TLS), then open https://localhost:8443
 nginx/run-local.sh start
 
-# Terminal 3: test through the proxy
+curl --cacert ssl/service_cert.pem https://localhost:8443/status/app
 curl --cacert ssl/service_cert.pem https://localhost:8443/status/api
-INFERENCE_URL=https://localhost:8443/predict python test_client.py images/dog.jpg
-# rate limit: 12 concurrent requests, expect about 6 x 200 and 6 x 503
-seq 1 12 | xargs -P 12 -I{} curl -s --cacert ssl/service_cert.pem -o /dev/null -w "%{http_code}\n" \
-  -X POST -F "file=@images/truck.jpg" https://localhost:8443/predict | sort | uniq -c
 nginx/run-local.sh stop
 ```
 
-The full chapter 3 setup in the book also adds a `service_app` web front end on port 8000 with
-GitHub OAuth login, an API key between the front end and the API, and AES-GCM encryption of the
-model file with a SHA-256 integrity check, all run with docker-compose. Those pieces are not in
-this repo yet.
+When going through the proxy, register the GitHub OAuth app with `https://localhost:8443`
+as the homepage and `https://localhost:8443/login/authorized` as the callback instead.
+
+Still to come from chapter 3: the API key check on the inference API, AES-GCM encryption of
+the model file with a SHA-256 integrity check, and docker-compose to run all three services.
 
 ## Notes
 
