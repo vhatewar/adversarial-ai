@@ -7,7 +7,10 @@ Run from the project root:
 Environment overrides (also read from a .env file in the project root):
     API_KEY     shared secret clients must send as the x-api-key header (chapter 3).
                 If unset, the API is unauthenticated and logs a warning.
-    MODEL_PATH  path to the saved model (default: deployed_models/simple-cifar10.h5)
+    MODEL_PATH  path to the saved model (default: deployed_models/simple-cifar10.h5). If it ends
+                in .enc it is treated as AES-GCM encrypted (see encrypt_model.py) and these are required:
+    MODEL_HASH      expected SHA-256 of the encrypted file; the service refuses to start on mismatch
+    MODEL_KEY_PATH  AES key file (default: keys/service.key)
     HOST        interface to bind (default: 0.0.0.0, use 127.0.0.1 for local only)
     PORT        port to listen on (default: 5000)
     SSL_CERT    TLS certificate (default: ssl/service_cert.pem)
@@ -46,8 +49,18 @@ USE_HTTPS = os.environ.get("HTTPS", "1" if _tls_files_present else "0") == "1"
 if USE_HTTPS and not _tls_files_present:
     raise SystemExit(f"HTTPS=1 but certificate or key not found: {SSL_CERT}, {SSL_KEY}")
 
-# Load the trained model
-model = tf.keras.models.load_model(MODEL_PATH, compile=False)
+# Load the trained model. NOTE: chapter 3 keeps the deployed model encrypted at rest and checks
+# its hash before decrypting it in memory, so a tampered or swapped model file never loads.
+if MODEL_PATH.endswith(".enc"):
+    from model_loader import load_decrypted_model
+    MODEL_HASH = os.environ.get("MODEL_HASH")
+    MODEL_KEY_PATH = os.environ.get("MODEL_KEY_PATH", os.path.join("keys", "service.key"))
+    if not MODEL_HASH:
+        raise SystemExit("MODEL_PATH is encrypted but MODEL_HASH is not set. Run encrypt_model.py and copy its output to .env")
+    model = load_decrypted_model(MODEL_PATH, MODEL_KEY_PATH, MODEL_HASH)
+else:
+    logger.warning(f"Loading unencrypted model {MODEL_PATH}")
+    model = tf.keras.models.load_model(MODEL_PATH, compile=False)
 cifar10_class_names = ["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck"]
 
 app = Flask(__name__)

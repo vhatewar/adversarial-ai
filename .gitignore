@@ -38,3 +38,7 @@ service_app/uploads/
 
 # Project-root secrets (API key shared by the API, client and web app)
 .env
+
+# Model encryption key and encrypted model files
+keys/
+*.enc

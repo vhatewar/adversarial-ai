@@ -1,3 +1,9 @@
 # Copy to .env in the project root (git-ignored). Shared by inference_service.py, test_client.py
 # and service_app. Generate a value with: python -c "import secrets; print(secrets.token_hex(32))"
 API_KEY=change-me
+
+# Encrypted model (chapter 3). Run: python encrypt_model.py deployed_models/simple-cifar10.h5
+# and paste the three lines it prints. Leave them out to load the plaintext .h5.
+# MODEL_PATH=deployed_models/simple-cifar10.h5.enc
+# MODEL_HASH=<sha256 printed by encrypt_model.py>
+# MODEL_KEY_PATH=keys/service.key

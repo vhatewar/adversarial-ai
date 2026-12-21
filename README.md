@@ -98,6 +98,31 @@ the API logs a warning and runs unauthenticated, which is the chapter 2 behaviou
 The comparison uses `hmac.compare_digest` rather than `==` so the key cannot be recovered
 through timing differences.
 
+### Model encryption
+
+Chapter 3 keeps the deployed model encrypted at rest and verifies it before use, so a
+swapped or tampered model file never loads.
+
+```bash
+python encrypt_model.py deployed_models/simple-cifar10.h5
+# -> creates keys/service.key (32 random bytes, 0600) if missing,
+#    writes deployed_models/simple-cifar10.h5.enc,
+#    prints the SHA-256 of the encrypted file and three lines to paste into .env
+```
+
+With `MODEL_PATH` pointing at the `.enc` file, `inference_service.py` uses `model_loader.py`:
+it hashes the encrypted file and refuses to start unless it matches `MODEL_HASH`, then
+decrypts with AES-256-GCM in memory and loads the model through h5py without writing the
+plaintext to disk. GCM is authenticated, so a wrong key or altered ciphertext fails with
+`InvalidTag` even if an attacker also updates the hash. Both `keys/` and `*.enc` are git-ignored.
+
+| File | Description |
+|---|---|
+| `encrypt_model.py` | Encrypts a `.h5` model, creating the key if needed, and prints the hash and `.env` lines. |
+| `model_loader.py` | Hash check, in-memory AES-GCM decryption, and model load. |
+
+Re-run `encrypt_model.py` whenever the notebook deploys a new `.h5`, and update `MODEL_HASH`.
+
 ### HTTPS
 
 Generate a self-signed certificate into `ssl/` (git-ignored, it holds the private key):
@@ -192,8 +217,7 @@ nginx/run-local.sh stop
 When going through the proxy, register the GitHub OAuth app with `https://localhost:8443`
 as the homepage and `https://localhost:8443/login/authorized` as the callback instead.
 
-Still to come from chapter 3: AES-GCM encryption of the model file with a SHA-256 integrity
-check, and docker-compose to run all three services.
+Still to come from chapter 3: docker-compose to run all three services together.
 
 ## Notes
 

@@ -13,3 +13,4 @@ flask
 requests
 authlib
 python-dotenv
+cryptography
