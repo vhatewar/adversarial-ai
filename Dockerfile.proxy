@@ -1,0 +1,5 @@
+# nginx proxy container (proxy in docker-compose.yml)
+# The official image is used as-is apart from pulling in Alpine's security updates, which the
+# stock tag can lag behind (Trivy flagged three BusyBox CVEs with fixes already published).
+FROM nginx:1.30-alpine
+RUN apk upgrade --no-cache

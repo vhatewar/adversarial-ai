@@ -227,7 +227,7 @@ browser --HTTPS 443--> proxy (nginx) --HTTP--> service_app:8000 --HTTP--> servic
 
 | Service | Image | Published ports | Notes |
 |---|---|---|---|
-| `proxy` | `nginx:1.27-alpine` | 80, 443 | `nginx/docker.conf`, certs from `ssl/` |
+| `proxy` | built from `Dockerfile.proxy` (nginx 1.30 Alpine plus security updates) | 80, 443 | `nginx/docker.conf`, certs from `ssl/` |
 | `service_app` | built from `service_app/Dockerfile` | 8000 | published so the GitHub OAuth callback on `localhost:8000` keeps working |
 | `service_api` | built from `Dockerfile.api` | none | reachable only by `service_app` on the compose network |
 
@@ -274,7 +274,7 @@ Chapter 3 scans images and config with [Trivy](https://trivy.dev/) (`brew instal
 trivy fs --skip-dirs .venv .                     # requirements.txt, Dockerfiles, secrets
 trivy image --severity HIGH,CRITICAL adversarial-ai-service_api
 trivy image --severity HIGH,CRITICAL adversarial-ai-service_app
-trivy image --severity HIGH,CRITICAL nginx:1.30-alpine
+trivy image --severity HIGH,CRITICAL adversarial-ai-proxy
 ```
 
 Skip `.venv`: it contains JupyterLab's bundled JavaScript lockfiles, whose findings are not
@@ -290,9 +290,11 @@ What the scans changed:
   group hardening), and drops privileges with `setpriv` before Python starts. Trivy's DS-0002
   still asks for a `USER` line, so it is listed in `.trivyignore` with that explanation. Verify
   with `docker-compose exec service_api cat /proc/1/status | grep Uid`, which shows uid 1000.
-- **The proxy image moved from `nginx:1.27-alpine` to `nginx:1.30-alpine`.** The old tag had
-  80 high or critical findings including a fixable critical in brotli; the current stable tag has 9,
-  none critical.
+- **The proxy image moved from `nginx:1.27-alpine` to `nginx:1.30-alpine`, built through
+  `Dockerfile.proxy`.** The old tag had 80 high or critical findings including a fixable critical
+  in brotli. The stable tag has 9, all BusyBox bugs whose fixed Alpine packages were already
+  published, so `Dockerfile.proxy` runs `apk upgrade` on top of the official image. The result
+  scans clean at every severity.
 - **Base-image findings remain.** Each Python image reports about 50 high findings in Debian
   packages with no fix released yet, and one in `protobuf` 4.25, which TensorFlow 2.16 pins below
   version 5. Re-pull the base images periodically to pick up Debian fixes.

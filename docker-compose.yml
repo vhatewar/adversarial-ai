@@ -17,7 +17,9 @@
 
 services:
   proxy:
-    image: nginx:1.30-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.proxy   # nginx:1.30-alpine plus Alpine security updates
     ports:
       - "80:80"
       - "443:443"
