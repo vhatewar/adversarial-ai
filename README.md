@@ -53,6 +53,7 @@ Select the **Secure AI** kernel when opening a notebook.
 | `wine_classifiers.ipynb` | Train/test split, decision tree and random forest baselines, feature standardization, one-hot targets, and a small Keras neural network on the wine dataset. |
 | `simple-cnn-cifar10.ipynb` | Chapter 2: CIFAR-10 CNN image classifier end to end: data exploration, normalisation, training, evaluation with a confusion matrix, and file-based deployment. Epoch count is configurable via `EPOCHS`. |
 | `simple-poisoning-attack-cifar10.ipynb` | Chapter 4: simple data poisoning attack on the CIFAR-10 CNN. 26 Rutan Boomerang aircraft photos (`poisoning_data/rutan-bumerang/images.npy`) are labelled *bird* and injected into training, first by fine-tuning on them alone and then by full retraining with them mixed in. Each stage is evaluated on the test set and on the photos in `test_images/`. Requires `simple-cifar10.h5` from the chapter 2 notebook; writes poisoned models to `models/` (git-ignored). Epoch count is configurable via `EPOCHS`. |
+| `backdoor-triggers-art.ipynb` | Chapter 4: the three ART backdoor trigger perturbations (single pixel, pattern, inserted image from `poisoning_data/resources/`) applied to a blank image so the trigger is visible. |
 
 More will be added chapter by chapter.
 
